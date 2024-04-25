@@ -62,7 +62,7 @@ class PublishSubscribe {
     const { result, queues } = message;
 
     if (queues.find(item => item.callback === callback)) {
-      console.log(`${ name }下已经存在该回调${ callback }`);
+      console.log(`The callback ${ callback } already exists under ${ name }`);
       return;
     }
 
@@ -78,6 +78,10 @@ class PublishSubscribe {
 
   off(name: string, callback: PublishSubscribeCallback) {
     if (!this.#messages.has(name)) {
+      return;
+    }
+    if (callback === null) {
+      this.#messages.delete(name);
       return;
     }
     const message = <IPublishSubscribeMessageItem>this.#messages.get(name);
