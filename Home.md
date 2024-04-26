@@ -148,3 +148,192 @@ class PublishSubscribe {
 
 export default PublishSubscribe;
 ```
+
+```javascript
+const afterHook = (fn, callback) => {
+  return function (...args) {
+    const result = fn.apply(this, args)
+    return callback(result)
+  }
+};
+
+const beforeHook = (fn, callback) => {
+  return function (...args) {
+    const newArgs = callback(...args)
+    return fn.apply(this, newArgs)
+  }
+}
+```
+```javascript
+import { isFunction, isString, normalizeOptions } from 'wenyejie';
+
+// 监听类型
+const PublishSubscribeType = {
+  ON: 'on',
+  ONCE: 'once'
+};
+
+/**
+ * 实例化默认选项
+ * @type {{cache: boolean}}
+ */
+const PublishSubscribeDefaultOptions = {
+  cache: false, // 缓存
+};
+
+/**
+ * 选项类型
+ * @type {{boolean: string}}
+ */
+const PublishSubscribeOptionsType = { 'boolean': 'cache' };
+
+/**
+ * 监听选项
+ * @type {{ immediate: boolean, type: string }}
+ */
+const PublishSubscribeOnDefaultOptions = {
+  type: PublishSubscribeType.ON, // 监听类型
+  immediate: false, // 是否立即执行
+};
+
+/**
+ * 监听选项类型
+ * @type {{boolean: string, string: string}}
+ */
+const PublishSubscribeOnOptionsTypes = { 'string': 'type', 'boolean': 'immediate' };
+
+/**
+ * 发布订阅
+ */
+class PublishSubscribe {
+  /**
+   * 消息Map
+   * @type { Map<string, { queues: { type: string, callback: Function }[], result?: any }> }
+   */
+  #messages = new Map();
+  /**
+   * 选项
+   * @type {Partial<PublishSubscribeDefaultOptions>}
+   */
+  #options = {};
+
+  /**
+   *
+   * @param options { Partial<PublishSubscribeDefaultOptions> } 选项
+   */
+  constructor(options) {
+    this.#options = normalizeOptions(options, PublishSubscribeOptionsType, PublishSubscribeDefaultOptions);
+  }
+
+  /**
+   * 监听事件
+   * @param name { string } 事件名称
+   * @param callback { Function } 事件回调
+   * @param [options] { Partial<PublishSubscribeOnDefaultOptions> } 事件选项(可选)
+   */
+  on(name, callback, options) {
+    if (!isString(name)) {
+      console.warn('The parameter `name` must be a string:', name);
+      return;
+    }
+    if (!isFunction(callback)) {
+      console.warn('The parameter `callback` must be a function:', callback);
+      return;
+    }
+    const {
+      type,
+      immediate
+    } = normalizeOptions(options, PublishSubscribeOnOptionsTypes, PublishSubscribeOnDefaultOptions);
+
+    // 初始化消息列表
+    if (!this.#messages.has(name)) {
+      this.#messages.set(name, { queues: [] });
+    }
+    const message = this.#messages.get(name);
+
+    const { result, queues } = message;
+
+    if (queues.find(item => item.callback === callback)) {
+      console.warn(`The callback: ${callback} already exists under name: ${name}`);
+      return;
+    }
+
+    queues.push({
+      type,
+      callback
+    });
+
+    if (immediate && Object.hasOwn(message, 'result') && result.length > 0) {
+      callback(...result);
+    }
+  }
+
+  /**
+   * 监听
+   * @param name { string } 事件名称
+   * @param callback { Function } 事件回调
+   * @param [immediate] { boolean } 是否立即执行 [默认: false]
+   */
+  once(name, callback, immediate = false) {
+    this.on(name, callback, { type: PublishSubscribeType.ONCE, immediate });
+  }
+
+  /**
+   * 解除订阅
+   * @param name { String | null } 事件名称
+   * @param callback { Function | null } 事件回调
+   */
+  off(name, callback) {
+    if (name === null) {
+      this.#messages.clear();
+      return;
+    }
+    if (!this.#messages.has(name)) {
+      console.warn('No callback for this event `name`:', name);
+      return;
+    }
+    // 释放name下的所有回到
+    if (callback === null) {
+      this.#messages.delete(name);
+      return;
+    }
+
+    if (!isFunction(callback)) {
+      console.warn('The parameter `callback` must be a function:', callback);
+      return;
+    }
+    const message = this.#messages.get(name);
+
+    message.result = message.queues.filter(item => item.callback !== callback);
+  }
+
+  /**
+   * 触发事件
+   * @param name { string } 事件名称
+   * @param args { any[] } 事件参数
+   */
+  emit(name, ...args) {
+    if (!isString(name)) {
+      console.warn('The parameter `name` must be a string:', name);
+      return;
+    }
+    const message = this.#messages.get(name) ?? { result: null, queues: [] };
+    const { queues } = message;
+    if (queues.length <= 0) {
+      console.warn('No callback for this event `name`:', name);
+      return;
+    }
+
+    if (this.#options.cache) {
+      message.result = args;
+    }
+
+    queues.forEach(({ callback }) => callback(...args));
+    message.queues = queues.filter(({ type }) => type !== 'once');
+    this.#messages.set(name, message);
+  }
+
+}
+
+export default PublishSubscribe;
+```
