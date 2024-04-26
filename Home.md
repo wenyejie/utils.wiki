@@ -11,12 +11,12 @@ export enum PublishSubscribeType {
   ONCE = 'once'
 }
 
-// 实例化选项
+// 实例化默认选项
 const PublishSubscribeDefaultOptions: IPublishSubscribeOptions = {
   cache: false, // 缓存
 };
 
-// 监听选项
+// 监听默认选项
 export interface IPublishSubscribeOnDefaultOptions {
   type: PublishSubscribeType,
   immediate: boolean
@@ -102,6 +102,11 @@ class PublishSubscribe {
     const message = <IPublishSubscribeMessageItem>this.#messages.get(name);
 
     message.result = message.queues.filter(item => item.callback !== callback);
+  }
+
+  // 移除所有监听
+  offAll () {
+    this.#messages.clear();
   }
 
   /**
