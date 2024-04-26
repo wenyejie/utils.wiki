@@ -167,7 +167,12 @@ const beforeHook = (fn, callback) => {
 ```javascript
 import { isFunction, isString, normalizeOptions } from 'wenyejie';
 
-// 监听类型
+/**
+ * 监听类型
+ * @type {Object}
+ * @property {string} ON 监听
+ * @property {string} ONCE 监听一次
+ */
 const PublishSubscribeType = {
   ON: 'on',
   ONCE: 'once'
@@ -175,7 +180,8 @@ const PublishSubscribeType = {
 
 /**
  * 实例化默认选项
- * @type {{cache: boolean}}
+ * @type {Object}
+ * @property {boolean} cache 是否缓存
  */
 const PublishSubscribeDefaultOptions = {
   cache: false, // 缓存
@@ -183,13 +189,16 @@ const PublishSubscribeDefaultOptions = {
 
 /**
  * 选项类型
- * @type {{boolean: string}}
+ * @type {Object}
+ * @property {boolean} cache 是否缓存
  */
 const PublishSubscribeOptionsType = { 'boolean': 'cache' };
 
 /**
  * 监听选项
- * @type {{ immediate: boolean, type: string }}
+ * @type {Object}
+ * @property {string} type 监听类型
+ * @property {boolean} immediate 是否立即执行
  */
 const PublishSubscribeOnDefaultOptions = {
   type: PublishSubscribeType.ON, // 监听类型
@@ -198,7 +207,9 @@ const PublishSubscribeOnDefaultOptions = {
 
 /**
  * 监听选项类型
- * @type {{boolean: string, string: string}}
+ * @type {Object}
+ * @property {string} type 监听类型
+ * @property {boolean} immediate 是否立即执行
  */
 const PublishSubscribeOnOptionsTypes = { 'string': 'type', 'boolean': 'immediate' };
 
@@ -213,13 +224,14 @@ class PublishSubscribe {
   #messages = new Map();
   /**
    * 选项
-   * @type {Partial<PublishSubscribeDefaultOptions>}
+   * @type {Object}
+   * @property {boolean} cache 是否缓存
    */
   #options = {};
 
   /**
-   *
-   * @param options { Partial<PublishSubscribeDefaultOptions> } 选项
+   * 构造方法
+   * @param [options = PublishSubscribeDefaultOptions] { Object= } 选项
    */
   constructor(options) {
     this.#options = normalizeOptions(options, PublishSubscribeOptionsType, PublishSubscribeDefaultOptions);
@@ -263,7 +275,7 @@ class PublishSubscribe {
       callback
     });
 
-    if (immediate && Object.hasOwn(message, 'result') && result.length > 0) {
+    if (immediate && result?.length > 0) {
       callback(...result);
     }
   }
@@ -281,7 +293,7 @@ class PublishSubscribe {
   /**
    * 解除订阅
    * @param name { String | null } 事件名称
-   * @param callback { Function | null } 事件回调
+   * @param [callback] { Function | null } 事件回调
    */
   off(name, callback) {
     if (name === null) {
@@ -317,19 +329,21 @@ class PublishSubscribe {
       console.warn('The parameter `name` must be a string:', name);
       return;
     }
-    const message = this.#messages.get(name) ?? { result: null, queues: [] };
+    const message = this.#messages.get(name) ?? { queues: [] };
     const { queues } = message;
-    if (queues.length <= 0) {
+    if (queues.length > 0) {
+      queues.forEach(({ callback }) => callback(...args));
+      message.queues = queues.filter(({ type }) => type !== 'once');
+    }
+    // 没有监听回调
+    else {
       console.warn('No callback for this event `name`:', name);
-      return;
     }
 
     if (this.#options.cache) {
       message.result = args;
     }
 
-    queues.forEach(({ callback }) => callback(...args));
-    message.queues = queues.filter(({ type }) => type !== 'once');
     this.#messages.set(name, message);
   }
 
